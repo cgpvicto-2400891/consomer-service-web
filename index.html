@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guide Synchronisation SwiftUI ↔ Service Web</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f13;
+    --surface: #16181f;
+    --surface2: #1e2029;
+    --border: #2a2d3a;
+    --accent: #4fffb0;
+    --accent2: #6b8afd;
+    --accent3: #ff6b6b;
+    --accent4: #ffd166;
+    --text: #e4e6f0;
+    --muted: #7a7f96;
+    --code-bg: #0a0b0e;
+  }
+
+  :root.light {
+    --bg: #f4f3ef;
+    --surface: #ffffff;
+    --surface2: #eceae4;
+    --border: #d6d3cb;
+    --accent: #0a7a4a;
+    --accent2: #3451c7;
+    --accent3: #c0392b;
+    --accent4: #b07d00;
+    --text: #1a1a24;
+    --muted: #6b6880;
+    --code-bg: #eceae4;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Fraunces', serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 9999; opacity: 0.4;
+  }
+
+  /* ── SIDEBAR NAV ── */
+  nav {
+    position: fixed; top: 0; left: 0;
+    width: 260px; height: 100vh;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 2rem 1.5rem;
+    overflow-y: auto;
+    z-index: 100;
+    display: flex; flex-direction: column; gap: 0.3rem;
+  }
+
+  .nav-logo {
+    font-size: 0.7rem;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-section-label {
+    font-size: 0.6rem;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-top: 1.2rem;
+    margin-bottom: 0.4rem;
+  }
+
+  nav a {
+    display: block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 0.35rem 0.7rem;
+    border-radius: 4px;
+    border-left: 2px solid transparent;
+    transition: all 0.2s;
+    line-height: 1.4;
+  }
+  nav a:hover {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: rgba(79,255,176,0.05);
+  }
+
+  /* ── MAIN ── */
+  main {
+    margin-left: 260px;
+    padding: 4rem 5rem 6rem 5rem;
+    max-width: 980px;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    margin-bottom: 5rem;
+    padding-bottom: 3rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero-tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 1.2rem;
+    display: flex; align-items: center; gap: 0.6rem;
+  }
+  .hero-tag::before {
+    content: '';
+    display: inline-block; width: 24px; height: 1px;
+    background: var(--accent);
+  }
+
+  h1 {
+    font-size: 3.2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 1.5rem;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero p {
+    font-size: 1.1rem;
+    color: var(--muted);
+    max-width: 600px;
+    font-style: italic;
+  }
+
+  /* ── STEP SECTIONS ── */
+  .step {
+    margin-bottom: 4rem;
+    padding: 2.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .step::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .step-number {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+    display: flex; align-items: center; gap: 0.5rem;
+  }
+
+  .step-badge {
+    background: rgba(79,255,176,0.1);
+    border: 1px solid rgba(79,255,176,0.3);
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 20px;
+    letter-spacing: 0.1em;
+  }
+  .badge-php  { background: rgba(107,138,253,0.1); border-color: rgba(107,138,253,0.3); color: var(--accent2); }
+  .badge-swift{ background: rgba(255,107,107,0.1); border-color: rgba(255,107,107,0.3); color: var(--accent3); }
+  .badge-mysql{ background: rgba(255,209,102,0.1); border-color: rgba(255,209,102,0.3); color: var(--accent4); }
+
+  h2 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 1.2rem;
+    color: var(--text);
+  }
+
+  h3 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 1.8rem 0 0.7rem;
+    color: var(--accent2);
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.03em;
+  }
+
+  p { margin-bottom: 1rem; color: var(--text); }
+
+  /* ── CODE BLOCKS ── */
+  .code-block {
+    margin: 1.2rem 0;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .code-header {
+    background: var(--surface2);
+    padding: 0.5rem 1rem;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .code-lang {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .lang-php   { color: var(--accent2); }
+  .lang-swift { color: var(--accent3); }
+  .lang-mysql { color: var(--accent4); }
+  .lang-bash  { color: var(--accent); }
+  .lang-json  { color: #c792ea; }
+
+  .copy-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.1em;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .copy-btn.copied { color: var(--accent); border-color: var(--accent); background: rgba(79,255,176,0.1); }
+
+  pre {
+    background: var(--code-bg);
+    padding: 1.4rem 1.5rem;
+    overflow-x: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    tab-size: 2;
+  }
+
+  code { font-family: 'IBM Plex Mono', monospace; }
+
+  /* Syntax highlighting */
+  .kw  { color: #c792ea; }      /* keywords */
+  .fn  { color: #82aaff; }      /* functions */
+  .str { color: #c3e88d; }      /* strings */
+  .num { color: var(--accent4); }
+  .cmt { color: #546e7a; font-style: italic; }
+  .var { color: var(--accent3); }
+  .cls { color: var(--accent4); }
+  .tag { color: var(--accent); }
+
+  /* ── CALLOUTS ── */
+  .callout {
+    display: flex; gap: 1rem; align-items: flex-start;
+    padding: 1rem 1.2rem;
+    border-radius: 8px;
+    margin: 1.2rem 0;
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+  .callout-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 0.05rem; }
+  .callout-info  { background: rgba(107,138,253,0.08); border: 1px solid rgba(107,138,253,0.2); }
+  .callout-warn  { background: rgba(255,209,102,0.08); border: 1px solid rgba(255,209,102,0.2); }
+  .callout-tip   { background: rgba(79,255,176,0.08);  border: 1px solid rgba(79,255,176,0.2);  }
+  .callout-danger{ background: rgba(255,107,107,0.08); border: 1px solid rgba(255,107,107,0.2); }
+  .callout p { margin: 0; }
+
+  /* ── SCHEMA DIAGRAM ── */
+  .schema {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem 2rem;
+    margin: 1.5rem 0;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 2;
+  }
+  .schema .arrow { color: var(--accent); }
+  .schema .box   { color: var(--accent4); }
+  .schema .label { color: var(--muted); }
+
+  /* ── FLOW STEPS ── */
+  .flow {
+    display: flex; flex-direction: column; gap: 0;
+    margin: 1.5rem 0;
+  }
+  .flow-item {
+    display: flex; gap: 1.2rem;
+    padding: 1rem 0;
+    border-left: 2px solid var(--border);
+    padding-left: 1.5rem;
+    position: relative;
+  }
+  .flow-item::before {
+    content: '';
+    position: absolute; left: -5px; top: 1.2rem;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent2);
+    border: 2px solid var(--bg);
+  }
+  .flow-item:last-child { border-left-color: transparent; }
+  .flow-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    min-width: 24px;
+    font-weight: 600;
+  }
+  .flow-text { font-size: 0.92rem; color: var(--text); }
+  .flow-text strong { color: var(--accent4); }
+
+  /* ── INLINE CODE ── */
+  p code, li code {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    padding: 0.1em 0.45em;
+    border-radius: 4px;
+    font-size: 0.82em;
+    color: var(--accent);
+  }
+
+  ul, ol {
+    padding-left: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  li { margin-bottom: 0.4rem; font-size: 0.95rem; }
+
+  /* ── SECTION DIVIDER ── */
+  .section-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 4rem 0 2rem;
+    display: flex; align-items: center; gap: 1rem;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1; height: 1px;
+    background: var(--border);
+  }
+
+  /* ── TABLE ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.2rem 0;
+    font-size: 0.88rem;
+  }
+  th {
+    background: var(--surface2);
+    padding: 0.6rem 1rem;
+    text-align: left;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid rgba(42,45,58,0.5);
+    vertical-align: top;
+  }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+
+  /* ── THEME TOGGLE ── */
+  .theme-toggle {
+    position: fixed;
+    top: 1.2rem; right: 1.5rem;
+    z-index: 200;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    padding: 0.4rem 0.9rem;
+    border-radius: 20px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 0.5rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+  :root.light tr:hover td { background: rgba(0,0,0,0.03); }
+  :root.light h1 {
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent2) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  body, nav, .step, .code-block, pre, .callout, th, td, .nav-logo, .theme-toggle {
+    transition: background 0.25s, border-color 0.25s, color 0.25s;
+  }
+
+  @media (max-width: 900px) {
+    .theme-toggle { top: 0.8rem; right: 0.8rem; }
+  }
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    nav { display: none; }
+    main { margin-left: 0; padding: 2rem 1.5rem 4rem; }
+    h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── THEME TOGGLE ── -->
+<button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">
+  <span id="themeIcon">☀️</span>
+  <span id="themeLabel">MODE CLAIR</span>
+</button>
+
+<!-- ── NAVIGATION ── -->
+<nav>
+  <div class="nav-logo">⟡ Guide Synchro</div>
+
+  <div class="nav-section-label">Vue d'ensemble</div>
+  <a href="#intro">Introduction</a>
+  <a href="#architecture">Architecture</a>
+
+  <div class="nav-section-label">Côté serveur (PHP)</div>
+  <a href="#step1">1 · BD MySQL distante</a>
+  <a href="#step2">2 · Config sécurisée</a>
+  <a href="#step3">3 · Service Web PHP</a>
+  <a href="#step4">4 · Authentification JWT</a>
+
+  <div class="nav-section-label">Côté client (Swift)</div>
+  <a href="#step5">5 · Modèle Encodable</a>
+  <a href="#step6">6 · Structures Codable</a>
+  <a href="#step7">7 · Appel du service</a>
+  <a href="#step8">8 · URL non sécurisé</a>
+
+  <div class="nav-section-label">Environnement local</div>
+  <a href="#devilbox-install">Installer Devilbox</a>
+  <a href="#devilbox-config">Configurer le projet</a>
+  <a href="#phpmyadmin">phpMyAdmin</a>
+  <a href="#devilbox-test">Tester le service</a>
+
+  <div class="nav-section-label">Finalisation</div>
+  <a href="#step9">9 · Mise en ligne</a>
+  <a href="#erreurs">Erreurs fréquentes</a>
+</nav>
+
+<!-- ── MAIN CONTENT ── -->
+<main>
+
+  <!-- HERO -->
+  <div class="hero" id="intro">
+    <div class="hero-tag">Guide complet · De A à Z</div>
+    <h1>Synchronisation SwiftUI ↔ Service Web</h1>
+    <p>Comment connecter une app iOS avec une base de données distante via un service Web PHP — de la configuration du serveur jusqu'à l'appel depuis Swift.</p>
+  </div>
+
+  <!-- ARCHITECTURE -->
+  <div class="step" id="architecture">
+    <div class="step-number">Vue d'ensemble <span class="step-badge">Architecture</span></div>
+    <h2>Comment ça fonctionne</h2>
+    <p>Le flux de synchronisation implique trois composants qui communiquent via JSON sur HTTP.</p>
+
+    <div class="schema">
+      <div><span class="box">[ App iOS (SwiftUI) ]</span>  <span class="arrow">─── JSON via POST ──▶</span>  <span class="box">[ Service Web PHP ]</span>  <span class="arrow">─── SQL ──▶</span>  <span class="box">[ BD MySQL ]</span></div>
+      <div><span class="label">    BD SQLite locale                                 synchro-items.php              distante</span></div>
+      <br>
+      <div><span class="box">[ App iOS (SwiftUI) ]</span>  <span class="arrow">◀── JSON retour ────</span>  <span class="box">[ Service Web PHP ]</span>  <span class="arrow">◀── résultats ──</span>  <span class="box">[ BD MySQL ]</span></div>
+    </div>
+
+    <div class="flow">
+      <div class="flow-item"><div class="flow-num">01</div><div class="flow-text">L'app encode ses données locales (SQLite) en <strong>JSON</strong></div></div>
+      <div class="flow-item"><div class="flow-num">02</div><div class="flow-text">L'app envoie ce JSON au service Web via <strong>POST HTTP</strong></div></div>
+      <div class="flow-item"><div class="flow-num">03</div><div class="flow-text">Le PHP compare les données avec la <strong>BD MySQL distante</strong></div></div>
+      <div class="flow-item"><div class="flow-num">04</div><div class="flow-text">Il effectue les <strong>ajouts, modifications et suppressions</strong> nécessaires</div></div>
+      <div class="flow-item"><div class="flow-num">05</div><div class="flow-text">Il retourne un <strong>JSON de réponse</strong> que l'app décode</div></div>
+    </div>
+
+    <div class="callout callout-info">
+      <div class="callout-icon">ℹ️</div>
+      <p>Un <strong>UUID</strong> est utilisé comme identifiant unique dans les deux bases de données. Cela permet la synchronisation depuis plusieurs appareils sans conflit d'identifiants auto-incrémentés.</p>
+    </div>
+  </div>
+
+  <div class="section-title">Étapes côté serveur · PHP &amp; MySQL</div>
+
+  <!-- STEP 1 -->
+  <div class="step" id="step1">
+    <div class="step-number">Étape 1 <span class="step-badge badge-mysql">MySQL</span></div>
+    <h2>Créer la base de données distante</h2>
+    <p>Sur votre serveur (ou en local avec Devilbox/XAMPP), créez la base de données et la table avec un champ <code>uuid</code>.</p>
+
+    <h3>// Créer la BD et la table</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-mysql">SQL / MySQL</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="kw">CREATE DATABASE</span> mabd
+  <span class="kw">CHARACTER SET</span> utf8mb4
+  <span class="kw">COLLATE</span> utf8mb4_unicode_ci;
+
+<span class="kw">USE</span> mabd;
+
+<span class="kw">CREATE TABLE</span> <span class="cls">clients</span> (
+  <span class="var">id</span>          <span class="kw">INT</span> <span class="kw">AUTO_INCREMENT PRIMARY KEY</span>,
+  <span class="var">uuid</span>        <span class="kw">CHAR</span>(<span class="num">36</span>) <span class="kw">NOT NULL UNIQUE</span>,
+  <span class="var">prenom</span>      <span class="kw">VARCHAR</span>(<span class="num">100</span>) <span class="kw">NOT NULL</span>,
+  <span class="var">nomfamille</span>  <span class="kw">VARCHAR</span>(<span class="num">100</span>) <span class="kw">NOT NULL</span>
+);
+
+<span class="cmt">-- Créer un usager dédié (ne jamais utiliser root en production)</span>
+<span class="kw">CREATE USER</span> <span class="str">'usagerbd'</span>@<span class="str">'localhost'</span>
+  <span class="kw">IDENTIFIED BY</span> <span class="str">'MotDePasseFort123!'</span>;
+
+<span class="kw">GRANT SELECT, INSERT, UPDATE, DELETE ON</span>
+  mabd.* <span class="kw">TO</span> <span class="str">'usagerbd'</span>@<span class="str">'localhost'</span>;</pre>
+    </div>
+
+    <div class="callout callout-warn">
+      <div class="callout-icon">⚠️</div>
+      <p>Le champ <code>uuid</code> est la clé de synchronisation. Il doit être <strong>UNIQUE</strong> pour éviter les doublons. Ne pas utiliser d'auto-incrément comme identifiant de synchro.</p>
+    </div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step" id="step2">
+    <div class="step-number">Étape 2 <span class="step-badge badge-php">PHP</span></div>
+    <h2>Fichier de configuration sécurisé</h2>
+    <p>Les credentials de la BD ne doivent <strong>jamais</strong> être dans la racine Web. Placez-les dans un dossier parent inaccessible au navigateur.</p>
+
+    <h3>// Structure de dossiers recommandée</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Structure</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre>~/                           <span class="cmt"># Racine de votre hébergement</span>
+├── safe-config/
+│   └── monservice-config.inc  <span class="cmt"># ✓ Hors racine Web — inaccessible</span>
+├── log/
+│   └── apifactures.log
+└── public_html/               <span class="cmt"># Racine Web — accessible via URL</span>
+    └── monservice/
+        └── synchro-clients.php</pre>
+    </div>
+
+    <h3>// Fichier de config (safe-config/monservice-config.inc)</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="tag">&lt;?php</span>
+<span class="kw">return</span> [
+  <span class="str">'serveurBD'</span>   => <span class="str">'127.0.0.1'</span>,
+  <span class="str">'nomBD'</span>       => <span class="str">'mabd'</span>,
+  <span class="str">'usagerBD'</span>    => <span class="str">'usagerbd'</span>,
+  <span class="str">'motDePasseBD'</span>=> <span class="str">'MotDePasseFort123!'</span>,
+  <span class="str">'secret_jwt'</span>  => <span class="str">'votre_cle_secrete_generee_ici'</span>
+];</pre>
+    </div>
+
+    <div class="callout callout-danger">
+      <div class="callout-icon">🔒</div>
+      <p>Ne jamais mettre ce fichier dans <code>public_html/</code> ou tout sous-dossier accessible via URL. Un fichier mal placé expose vos credentials à n'importe qui.</p>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step" id="step3">
+    <div class="step-number">Étape 3 <span class="step-badge badge-php">PHP</span></div>
+    <h2>Le service Web de synchronisation</h2>
+    <p>Ce fichier reçoit le JSON de l'app, se connecte à MySQL, puis synchronise les données en trois opérations : ajouts, modifications, suppressions.</p>
+
+    <h3>// synchro-clients.php — Connexion et réception des données</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="tag">&lt;?php</span>
+<span class="cmt">// Chargement de la configuration (hors racine Web)</span>
+<span class="var">$dossierRacine</span> = <span class="fn">dirname</span>(<span class="kw">__FILE__</span>, <span class="num">2</span>);
+<span class="var">$config</span> = <span class="kw">require</span> <span class="str">"$dossierRacine/safe-config/monservice-config.inc"</span>;
+
+<span class="cmt">// Tableau de retour vers l'app mobile</span>
+<span class="var">$tableauRetour</span> = [
+  <span class="str">'erreurs'</span>      => [],
+  <span class="str">'ajouts'</span>       => [],
+  <span class="str">'modifications'</span>=> [],
+  <span class="str">'suppressions'</span> => [],
+  <span class="str">'jwt'</span>          => <span class="str">''</span>
+];
+
+<span class="cmt">// Connexion à la base de données</span>
+<span class="var">$continuer</span> = <span class="kw">false</span>;
+<span class="kw">try</span> {
+  <span class="var">$mysqli</span> = <span class="kw">new</span> <span class="cls">mysqli</span>(
+    <span class="var">$config</span>[<span class="str">'serveurBD'</span>],
+    <span class="var">$config</span>[<span class="str">'usagerBD'</span>],
+    <span class="var">$config</span>[<span class="str">'motDePasseBD'</span>],
+    <span class="var">$config</span>[<span class="str">'nomBD'</span>]
+  );
+  <span class="var">$mysqli</span>-><span class="fn">set_charset</span>(<span class="str">"utf8mb4"</span>);
+  <span class="var">$continuer</span> = <span class="kw">true</span>;
+} <span class="kw">catch</span> (<span class="cls">Exception</span> <span class="var">$e</span>) {
+  <span class="var">$tableauRetour</span>[<span class="str">'erreurs'</span>][] = [
+    <span class="str">'code'</span>    => <span class="num">2</span>,
+    <span class="str">'message'</span>=> <span class="str">"Échec de connexion à la BD."</span>
+  ];
+}
+
+<span class="kw">if</span> (<span class="var">$continuer</span>) {
+  <span class="cmt">// Récupérer le JSON envoyé par l'app (pas $_POST car Content-Type: application/json)</span>
+  <span class="var">$jsonBrut</span> = <span class="fn">file_get_contents</span>(<span class="str">'php://input'</span>);
+
+  <span class="kw">if</span> (<span class="var">$jsonBrut</span> == <span class="kw">null</span>) {
+    <span class="var">$tableauRetour</span>[<span class="str">'erreurs'</span>][] = [<span class="str">'code'</span>=><span class="num">5</span>, <span class="str">'message'</span>=><span class="str">"Aucune donnée reçue."</span>];
+  } <span class="kw">else</span> {
+    <span class="var">$clientsSqlite</span> = <span class="fn">json_decode</span>(<span class="var">$jsonBrut</span>);
+    <span class="cmt">// ... suite du traitement ci-dessous</span>
+  }
+}</pre>
+    </div>
+
+    <h3>// Logique de synchronisation — Suppressions</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt">// Étape 1 : trouver les enregistrements à supprimer
+// (ils sont dans MySQL mais plus dans SQLite)</span>
+<span class="var">$requete</span> = <span class="str">"SELECT uuid, nomfamille, prenom FROM clients"</span>;
+<span class="var">$resultat</span> = <span class="var">$mysqli</span>-><span class="fn">query</span>(<span class="var">$requete</span>);
+
+<span class="kw">while</span> (<span class="var">$enreg</span> = <span class="var">$resultat</span>-><span class="fn">fetch_row</span>()) {
+  <span class="kw">if</span> (!<span class="fn">presentDansTableauDObjets</span>(<span class="var">$enreg</span>[<span class="num">0</span>], <span class="var">$clientsSqlite</span>, <span class="str">'uuid'</span>)) {
+    <span class="cmt">// UUID absent côté local → supprimer côté distant</span>
+    <span class="kw">if</span> (<span class="fn">suppressionClient</span>(<span class="var">$enreg</span>[<span class="num">0</span>])) {
+      <span class="var">$tableauRetour</span>[<span class="str">'suppressions'</span>][] = <span class="var">$enreg</span>[<span class="num">0</span>];
+    }
+  }
+}
+<span class="var">$resultat</span>-><span class="fn">free</span>();</pre>
+    </div>
+
+    <h3>// Logique de synchronisation — Ajouts et modifications</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt">// Étape 2 : pour chaque enregistrement local,
+// vérifier s'il existe dans MySQL et si ses données sont identiques</span>
+<span class="var">$requete</span> = <span class="str">"SELECT prenom, nomfamille FROM clients WHERE uuid = ?"</span>;
+<span class="var">$stmt</span> = <span class="var">$mysqli</span>-><span class="fn">prepare</span>(<span class="var">$requete</span>);
+
+<span class="kw">foreach</span>(<span class="var">$clientsSqlite</span> <span class="kw">as</span> <span class="var">$client</span>) {
+  <span class="var">$stmt</span>-><span class="fn">bind_param</span>(<span class="str">'s'</span>, <span class="var">$client</span>->uuid);
+  <span class="var">$stmt</span>-><span class="fn">execute</span>();
+  <span class="var">$stmt</span>-><span class="fn">store_result</span>();
+
+  <span class="kw">if</span> (<span class="var">$stmt</span>->num_rows > <span class="num">0</span>) {
+    <span class="cmt">// L'enregistrement existe → vérifier si différent</span>
+    <span class="var">$stmt</span>-><span class="fn">bind_result</span>(<span class="var">$prenom</span>, <span class="var">$nomfamille</span>);
+    <span class="var">$stmt</span>-><span class="fn">fetch</span>();
+
+    <span class="kw">if</span> (<span class="var">$prenom</span> != <span class="var">$client</span>->prenom || <span class="var">$nomfamille</span> != <span class="var">$client</span>->nomfamille) {
+      <span class="cmt">// Données différentes → mettre à jour</span>
+      <span class="kw">if</span> (<span class="fn">miseAJourClient</span>(<span class="var">$client</span>->uuid, <span class="var">$client</span>->prenom, <span class="var">$client</span>->nomfamille)) {
+        <span class="var">$tableauRetour</span>[<span class="str">'modifications'</span>][] = <span class="var">$client</span>->uuid;
+      }
+    }
+  } <span class="kw">else</span> {
+    <span class="cmt">// N'existe pas → ajouter</span>
+    <span class="kw">if</span> (<span class="fn">ajoutClient</span>(<span class="var">$client</span>->uuid, <span class="var">$client</span>->prenom, <span class="var">$client</span>->nomfamille)) {
+      <span class="var">$tableauRetour</span>[<span class="str">'ajouts'</span>][] = <span class="var">$client</span>->uuid;
+    }
+  }
+}
+<span class="var">$stmt</span>-><span class="fn">close</span>();
+
+<span class="cmt">// Retourner le résultat à l'app mobile en JSON</span>
+<span class="kw">echo</span> <span class="fn">json_encode</span>(
+  <span class="var">$tableauRetour</span>,
+  <span class="cls">JSON_PRETTY_PRINT</span> | <span class="cls">JSON_UNESCAPED_UNICODE</span> | <span class="cls">JSON_UNESCAPED_SLASHES</span>
+);</pre>
+    </div>
+
+    <h3>// Fonctions CRUD (ajout, modification, suppression)</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="kw">function</span> <span class="fn">ajoutClient</span>(<span class="var">$uuid</span>, <span class="var">$prenom</span>, <span class="var">$nomfamille</span>) {
+  <span class="kw">global</span> <span class="var">$mysqli</span>, <span class="var">$tableauRetour</span>;
+  <span class="var">$stmt</span> = <span class="var">$mysqli</span>-><span class="fn">prepare</span>(
+    <span class="str">"INSERT INTO clients (uuid, prenom, nomfamille) VALUES (?, ?, ?)"</span>
+  );
+  <span class="var">$stmt</span>-><span class="fn">bind_param</span>(<span class="str">'sss'</span>, <span class="var">$uuid</span>, <span class="var">$prenom</span>, <span class="var">$nomfamille</span>);
+  <span class="var">$stmt</span>-><span class="fn">execute</span>();
+  <span class="var">$ok</span> = (<span class="var">$stmt</span>->errno == <span class="num">0</span>);
+  <span class="var">$stmt</span>-><span class="fn">close</span>();
+  <span class="kw">return</span> <span class="var">$ok</span>;
+}
+
+<span class="kw">function</span> <span class="fn">miseAJourClient</span>(<span class="var">$uuid</span>, <span class="var">$prenom</span>, <span class="var">$nomfamille</span>) {
+  <span class="kw">global</span> <span class="var">$mysqli</span>;
+  <span class="var">$stmt</span> = <span class="var">$mysqli</span>-><span class="fn">prepare</span>(
+    <span class="str">"UPDATE clients SET prenom = ?, nomfamille = ? WHERE uuid = ?"</span>
+  );
+  <span class="var">$stmt</span>-><span class="fn">bind_param</span>(<span class="str">'sss'</span>, <span class="var">$prenom</span>, <span class="var">$nomfamille</span>, <span class="var">$uuid</span>);
+  <span class="var">$stmt</span>-><span class="fn">execute</span>();
+  <span class="var">$ok</span> = (<span class="var">$stmt</span>->errno == <span class="num">0</span>);
+  <span class="var">$stmt</span>-><span class="fn">close</span>();
+  <span class="kw">return</span> <span class="var">$ok</span>;
+}
+
+<span class="kw">function</span> <span class="fn">suppressionClient</span>(<span class="var">$uuid</span>) {
+  <span class="kw">global</span> <span class="var">$mysqli</span>;
+  <span class="var">$stmt</span> = <span class="var">$mysqli</span>-><span class="fn">prepare</span>(<span class="str">"DELETE FROM clients WHERE uuid = ?"</span>);
+  <span class="var">$stmt</span>-><span class="fn">bind_param</span>(<span class="str">'s'</span>, <span class="var">$uuid</span>);
+  <span class="var">$stmt</span>-><span class="fn">execute</span>();
+  <span class="var">$ok</span> = (<span class="var">$stmt</span>->errno == <span class="num">0</span>);
+  <span class="var">$stmt</span>-><span class="fn">close</span>();
+  <span class="kw">return</span> <span class="var">$ok</span>;
+}
+
+<span class="kw">function</span> <span class="fn">presentDansTableauDObjets</span>(<span class="var">$valeur</span>, <span class="var">$tableau</span>, <span class="var">$champ</span>) {
+  <span class="kw">foreach</span>(<span class="var">$tableau</span> <span class="kw">as</span> <span class="var">$objet</span>) {
+    <span class="kw">if</span> (<span class="var">$objet</span>-><span class="var">$champ</span> == <span class="var">$valeur</span>) <span class="kw">return true</span>;
+  }
+  <span class="kw">return false</span>;
+}</pre>
+    </div>
+
+    <p>Le service retourne un JSON structuré comme ceci :</p>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-json">JSON · Réponse du service</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre>{
+  <span class="str">"erreurs"</span>:       [],
+  <span class="str">"ajouts"</span>:        [<span class="str">"uuid-aaa-111"</span>, <span class="str">"uuid-bbb-222"</span>],
+  <span class="str">"modifications"</span>: [<span class="str">"uuid-ccc-333"</span>],
+  <span class="str">"suppressions"</span>:  [],
+  <span class="str">"jwt"</span>:           <span class="str">"eyJ0eXAiOiJKV1Qi..."</span>
+}</pre>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step" id="step4">
+    <div class="step-number">Étape 4 <span class="step-badge badge-php">PHP · Optionnel</span></div>
+    <h2>Authentification avec JWT</h2>
+    <p>Pour sécuriser le service Web, on utilise un <strong>JSON Web Token</strong>. Lors du premier appel, l'app envoie ses credentials et reçoit un jeton. Elle l'inclut ensuite dans tous ses appels suivants.</p>
+
+    <h3>// Générer une clé secrète (à faire une seule fois)</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt">// Exécuter une fois pour générer votre clé, puis la mettre dans le fichier de config</span>
+<span class="var">$secret</span> = <span class="fn">bin2hex</span>(<span class="fn">random_bytes</span>(<span class="num">32</span>));
+<span class="kw">echo</span> <span class="var">$secret</span>;
+<span class="cmt">// → ex: a930902390832e7090c889d7fe1eea6a...</span></pre>
+    </div>
+
+    <h3>// Générer et valider un JWT</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="kw">function</span> <span class="fn">base64UrlEncode</span>(<span class="var">$text</span>) {
+  <span class="kw">return</span> <span class="fn">str_replace</span>([<span class="str">'+'</span>,<span class="str">'/'</span>,<span class="str">'='</span>], [<span class="str">'-'</span>,<span class="str">'_'</span>,<span class="str">''</span>], <span class="fn">base64_encode</span>(<span class="var">$text</span>));
+}
+
+<span class="kw">function</span> <span class="fn">genererJWT</span>(<span class="var">$secret</span>, <span class="var">$login</span>) {
+  <span class="var">$header</span>  = <span class="fn">json_encode</span>([<span class="str">'typ'</span>=><span class="str">'JWT'</span>, <span class="str">'alg'</span>=><span class="str">'HS256'</span>]);
+  <span class="var">$payload</span> = <span class="fn">json_encode</span>([<span class="str">'login'</span>=><span class="var">$login</span>, <span class="str">'exp'</span>=><span class="fn">time</span>() + <span class="num">3600</span>]);
+
+  <span class="var">$h</span> = <span class="fn">base64UrlEncode</span>(<span class="var">$header</span>);
+  <span class="var">$p</span> = <span class="fn">base64UrlEncode</span>(<span class="var">$payload</span>);
+  <span class="var">$sig</span> = <span class="fn">base64UrlEncode</span>(<span class="fn">hash_hmac</span>(<span class="str">'sha256'</span>, <span class="str">"$h.$p"</span>, <span class="var">$secret</span>, <span class="kw">true</span>));
+
+  <span class="kw">return</span> <span class="str">"$h.$p.$sig"</span>;
+}
+
+<span class="kw">function</span> <span class="fn">validerJWT</span>(<span class="var">$secret</span>, <span class="var">$jwt</span>) {
+  [<span class="var">$h</span>, <span class="var">$p</span>, <span class="var">$sigFournie</span>] = <span class="fn">explode</span>(<span class="str">'.'</span>, <span class="var">$jwt</span>);
+  <span class="var">$payload</span> = <span class="fn">json_decode</span>(<span class="fn">base64_decode</span>(<span class="var">$p</span>));
+
+  <span class="var">$expire</span>   = (<span class="fn">time</span>() - <span class="var">$payload</span>->exp) > <span class="num">0</span>;
+  <span class="var">$sigCalc</span>  = <span class="fn">base64UrlEncode</span>(<span class="fn">hash_hmac</span>(<span class="str">'sha256'</span>, <span class="str">"$h.$p"</span>, <span class="var">$secret</span>, <span class="kw">true</span>));
+  <span class="var">$sigValide</span>= (<span class="var">$sigCalc</span> === <span class="var">$sigFournie</span>);
+
+  <span class="kw">return</span> !<span class="var">$expire</span> && <span class="var">$sigValide</span>;
+}</pre>
+    </div>
+
+    <div class="callout callout-tip">
+      <div class="callout-icon">💡</div>
+      <p>Le JWT expire après <strong>1 heure</strong> (<code>time() + 3600</code>). L'app doit gérer ce cas en renvoyant ses credentials pour obtenir un nouveau jeton.</p>
+    </div>
+  </div>
+
+  <div class="section-title">Étapes côté client · Swift &amp; SwiftUI</div>
+
+  <!-- STEP 5 -->
+  <div class="step" id="step5">
+    <div class="step-number">Étape 5 <span class="step-badge badge-swift">Swift</span></div>
+    <h2>Rendre le modèle SwiftData encodable</h2>
+    <p>La macro <code>@Model</code> de SwiftData ajoute du code automatique qui empêche la conformité directe à <code>Encodable</code>. Il faut donc la spécifier manuellement.</p>
+
+    <div class="callout callout-warn">
+      <div class="callout-icon">⚠️</div>
+      <p>Sans cette étape, vous obtiendrez : <em>« Type 'Item' does not conform to protocol 'Encodable' »</em>.</p>
+    </div>
+
+    <h3>// Modèle SwiftData avec Encodable</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-swift">Swift</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="kw">@Model</span>
+<span class="kw">final class</span> <span class="cls">Client</span>: <span class="cls">Encodable</span> {
+
+  <span class="kw">var</span> <span class="var">uuid</span>:       <span class="cls">String</span>
+  <span class="kw">var</span> <span class="var">prenom</span>:     <span class="cls">String</span>
+  <span class="kw">var</span> <span class="var">nomfamille</span>: <span class="cls">String</span>
+
+  <span class="cmt">// 1. Lister toutes les propriétés à encoder</span>
+  <span class="kw">enum</span> <span class="cls">CodingKeys</span>: <span class="cls">CodingKey</span> {
+    <span class="kw">case</span> uuid, prenom, nomfamille
+  }
+
+  <span class="cmt">// 2. Spécifier comment encoder chaque propriété</span>
+  <span class="kw">func</span> <span class="fn">encode</span>(to encoder: <span class="cls">Encoder</span>) <span class="kw">throws</span> {
+    <span class="kw">var</span> container = encoder.<span class="fn">container</span>(keyedBy: <span class="cls">CodingKeys</span>.<span class="kw">self</span>)
+    <span class="kw">try</span> container.<span class="fn">encode</span>(uuid,       forKey: .uuid)
+    <span class="kw">try</span> container.<span class="fn">encode</span>(prenom,     forKey: .prenom)
+    <span class="kw">try</span> container.<span class="fn">encode</span>(nomfamille, forKey: .nomfamille)
+  }
+
+  <span class="cmt">// Initialisation standard</span>
+  <span class="fn">init</span>(prenom: <span class="cls">String</span>, nomfamille: <span class="cls">String</span>) {
+    <span class="kw">self</span>.uuid       = <span class="cls">UUID</span>().<span class="var">uuidString</span>   <span class="cmt">// UUID généré automatiquement</span>
+    <span class="kw">self</span>.prenom     = prenom
+    <span class="kw">self</span>.nomfamille = nomfamille
+  }
+}</pre>
+    </div>
+
+    <div class="callout callout-tip">
+      <div class="callout-icon">💡</div>
+      <p>Pour les dates : encoder avec <code>DateFormatter</code> au format <code>"yyyy-MM-dd HH:mm:ss"</code> pour assurer la compatibilité avec PHP/MySQL. Swift et PHP comptent les secondes depuis des époques différentes (2001 vs 1970).</p>
+    </div>
+  </div>
+
+  <!-- STEP 6 -->
+  <div class="step" id="step6">
+    <div class="step-number">Étape 6 <span class="step-badge badge-swift">Swift</span></div>
+    <h2>Structure pour décoder la réponse</h2>
+    <p>Il faut une structure qui correspond exactement au JSON retourné par le service Web PHP.</p>
+
+    <h3>// Structures Decodable correspondant au JSON de réponse</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-swift">Swift</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="kw">struct</span> <span class="cls">ErreurService</span>: <span class="cls">Decodable</span> {
+  <span class="kw">var</span> <span class="var">code</span>:    <span class="cls">Int</span>
+  <span class="kw">var</span> <span class="var">message</span>: <span class="cls">String</span>
+  <span class="kw">var</span> <span class="var">uuid</span>:    <span class="cls">String</span>?   <span class="cmt">// optionnel : pas toujours présent</span>
+}
+
+<span class="kw">struct</span> <span class="cls">ReponseDuService</span>: <span class="cls">Decodable</span> {
+  <span class="kw">var</span> <span class="var">erreurs</span>:       [<span class="cls">ErreurService</span>]? = []
+  <span class="kw">var</span> <span class="var">ajouts</span>:        [<span class="cls">String</span>]?        = []
+  <span class="kw">var</span> <span class="var">modifications</span>: [<span class="cls">String</span>]?        = []
+  <span class="kw">var</span> <span class="var">suppressions</span>:  [<span class="cls">String</span>]?        = []
+  <span class="kw">var</span> <span class="var">jwt</span>:           <span class="cls">String</span>?
+}
+
+<span class="cmt">// Si vous ajoutez credentials en entrée, créez une structure pour ça aussi</span>
+<span class="kw">struct</span> <span class="cls">DonneesFournies</span>: <span class="cls">Encodable</span> {
+  <span class="kw">var</span> <span class="var">clients</span>:     [<span class="cls">Client</span>]
+  <span class="kw">var</span> <span class="var">codeUsager</span>:  <span class="cls">String</span>
+  <span class="kw">var</span> <span class="var">motDePasse</span>:  <span class="cls">String</span>
+}</pre>
+    </div>
+
+    <div class="callout callout-info">
+      <div class="callout-icon">ℹ️</div>
+      <p>Toutes les propriétés de <code>ReponseDuService</code> sont <strong>optionnelles</strong>. Si le service Web n'envoie pas certains champs dans une situation d'erreur, le décodage ne plantera pas.</p>
+    </div>
+  </div>
+
+  <!-- STEP 7 -->
+  <div class="step" id="step7">
+    <div class="step-number">Étape 7 <span class="step-badge badge-swift">Swift</span></div>
+    <h2>Appeler le service Web depuis SwiftUI</h2>
+    <p>On utilise la technique moderne <code>async/await</code> disponible depuis iOS 15.</p>
+
+    <h3>// Fonction principale d'appel (async/await)</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-swift">Swift</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="kw">func</span> <span class="fn">synchroniser</span>(clients: [<span class="cls">Client</span>]) <span class="kw">async throws</span> {
+
+  <span class="cmt">// 1. Encoder les clients en JSON</span>
+  <span class="kw">let</span> <span class="var">clientsJSON</span> = <span class="kw">try</span> <span class="cls">JSONEncoder</span>().<span class="fn">encode</span>(clients)
+
+  <span class="cmt">// DEBUG : vérifier le JSON généré</span>
+  <span class="kw">if let</span> <span class="var">str</span> = <span class="cls">String</span>(data: clientsJSON, encoding: .utf8) {
+    <span class="fn">print</span>(<span class="str">"JSON envoyé: \(str)"</span>)
+  }
+
+  <span class="cmt">// 2. Construire l'URL</span>
+  <span class="kw">guard let</span> <span class="var">url</span> = <span class="cls">URL</span>(string: <span class="str">"https://mondomaine.com/monservice/synchro-clients.php"</span>) <span class="kw">else</span> {
+    <span class="kw">throw</span> <span class="cls">URLError</span>(.badURL)
+  }
+
+  <span class="cmt">// 3. Configurer la requête HTTP</span>
+  <span class="kw">var</span> <span class="var">request</span> = <span class="cls">URLRequest</span>(url: url)
+  request.<span class="fn">setValue</span>(<span class="str">"application/json"</span>, forHTTPHeaderField: <span class="str">"Content-Type"</span>)
+  request.<span class="fn">setValue</span>(<span class="str">"application/json"</span>, forHTTPHeaderField: <span class="str">"Accept"</span>)
+  request.httpMethod = <span class="str">"POST"</span>
+  request.httpBody   = clientsJSON
+
+  <span class="cmt">// Si JWT disponible, l'ajouter dans l'en-tête</span>
+  <span class="kw">if let</span> <span class="var">jeton</span> = <span class="fn">recupererJeton</span>() {
+    request.<span class="fn">setValue</span>(<span class="str">"Bearer \(jeton)"</span>, forHTTPHeaderField: <span class="str">"Authorization"</span>)
+  }
+
+  <span class="cmt">// 4. Envoyer la requête (await = attendre la réponse)</span>
+  <span class="kw">let</span> (data, response) = <span class="kw">try await</span> <span class="cls">URLSession</span>.shared.<span class="fn">data</span>(for: request)
+
+  <span class="cmt">// 5. Vérifier le code HTTP (doit être 200)</span>
+  <span class="kw">guard let</span> <span class="var">http</span> = response <span class="kw">as</span>? <span class="cls">HTTPURLResponse</span>, http.statusCode == <span class="num">200</span> <span class="kw">else</span> {
+    <span class="kw">throw</span> <span class="cls">URLError</span>(.badServerResponse)
+  }
+
+  <span class="cmt">// 6. Décoder la réponse JSON</span>
+  <span class="kw">let</span> <span class="var">reponse</span> = <span class="kw">try</span> <span class="cls">JSONDecoder</span>().<span class="fn">decode</span>(<span class="cls">ReponseDuService</span>.<span class="kw">self</span>, from: data)
+
+  <span class="fn">print</span>(<span class="str">"Ajouts: \(reponse.ajouts ?? [])"</span>)
+  <span class="fn">print</span>(<span class="str">"Modifications: \(reponse.modifications ?? [])"</span>)
+  <span class="fn">print</span>(<span class="str">"Suppressions: \(reponse.suppressions ?? [])"</span>)
+  <span class="fn">print</span>(<span class="str">"Erreurs: \(reponse.erreurs ?? [])"</span>)
+}</pre>
+    </div>
+
+    <h3>// Déclencher la synchronisation depuis un bouton</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-swift">SwiftUI</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cls">Button</span>(<span class="str">"Synchroniser"</span>) {
+  <span class="cmt">// Task permet de lancer une tâche async depuis un contexte synchrone</span>
+  <span class="cls">Task</span> {
+    <span class="kw">do</span> {
+      <span class="kw">try await</span> <span class="fn">synchroniser</span>(clients: mesClients)
+      messageStatut = <span class="str">"Synchronisation réussie ✓"</span>
+    } <span class="kw">catch</span> {
+      messageStatut = <span class="str">"Erreur : \(error.localizedDescription)"</span>
+    }
+  }
+}
+
+<span class="cmt">// Ou au chargement de la vue :</span>
+.<span class="fn">onAppear</span> {
+  <span class="cls">Task</span> {
+    <span class="kw">try</span>? <span class="kw">await</span> <span class="fn">synchroniser</span>(clients: mesClients)
+  }
+}</pre>
+    </div>
+  </div>
+
+  <!-- STEP 8 -->
+  <div class="step" id="step8">
+    <div class="step-number">Étape 8 <span class="step-badge badge-swift">Swift · Développement</span></div>
+    <h2>Autoriser les URL non sécurisés (http://)</h2>
+    <p>En développement local, l'URL commence par <code>http://</code> et non <code>https://</code>. iOS bloque ces requêtes par défaut. Il faut ajouter une exception dans <code>Info.plist</code>.</p>
+
+    <h3>// Dans Info.plist (via Xcode)</h3>
+    <div class="flow">
+      <div class="flow-item"><div class="flow-num">1</div><div class="flow-text">Cliquer sur le nom du projet dans le navigateur → onglet <strong>Info</strong></div></div>
+      <div class="flow-item"><div class="flow-num">2</div><div class="flow-text">Dans <em>Custom iOS Target Properties</em>, ajouter la clé <strong>NSAppTransportSecurity</strong> (type: Dictionary)</div></div>
+      <div class="flow-item"><div class="flow-num">3</div><div class="flow-text">Y ajouter l'enfant <strong>NSExceptionDomains</strong> (type: Dictionary)</div></div>
+      <div class="flow-item"><div class="flow-num">4</div><div class="flow-text">Y ajouter votre domaine (ex: <code>127.0.0.1</code>) comme dictionnaire enfant</div></div>
+      <div class="flow-item"><div class="flow-num">5</div><div class="flow-text">Y ajouter <strong>NSExceptionAllowsInsecureHTTPLoads</strong> (type: Boolean, valeur: <strong>YES</strong>)</div></div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">Info.plist (XML brut)</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="tag">&lt;key&gt;</span>NSAppTransportSecurity<span class="tag">&lt;/key&gt;</span>
+<span class="tag">&lt;dict&gt;</span>
+  <span class="tag">&lt;key&gt;</span>NSExceptionDomains<span class="tag">&lt;/key&gt;</span>
+  <span class="tag">&lt;dict&gt;</span>
+    <span class="tag">&lt;key&gt;</span>127.0.0.1<span class="tag">&lt;/key&gt;</span>     <span class="cmt">&lt;!-- votre domaine local --&gt;</span>
+    <span class="tag">&lt;dict&gt;</span>
+      <span class="tag">&lt;key&gt;</span>NSExceptionAllowsInsecureHTTPLoads<span class="tag">&lt;/key&gt;</span>
+      <span class="tag">&lt;true/&gt;</span>
+    <span class="tag">&lt;/dict&gt;</span>
+  <span class="tag">&lt;/dict&gt;</span>
+<span class="tag">&lt;/dict&gt;</span></pre>
+    </div>
+
+    <div class="callout callout-danger">
+      <div class="callout-icon">🔒</div>
+      <p>Cette configuration est <strong>pour le développement uniquement</strong>. En production, votre service Web doit utiliser <code>https://</code> et cette exception doit être retirée.</p>
+    </div>
+  </div>
+
+  <!-- STEP 9 -->
+  <div class="step" id="step9">
+    <div class="step-number">Étape 9 <span class="step-badge">Déploiement</span></div>
+    <h2>Mettre le service en ligne</h2>
+    <p>Une fois le développement terminé, quelques ajustements sont nécessaires pour passer en production.</p>
+
+    <table>
+      <tr><th>Élément</th><th>Développement</th><th>Production</th></tr>
+      <tr><td>URL</td><td><code>http://127.0.0.1/...</code></td><td><code>https://mondomaine.com/...</code></td></tr>
+      <tr><td>Info.plist</td><td>Exception HTTP activée</td><td>Exception retirée</td></tr>
+      <tr><td>Fichier config</td><td>Credentials locaux</td><td>Credentials hébergeur</td></tr>
+      <tr><td>Hébergement</td><td>Devilbox / XAMPP</td><td>Hébergeur Web avec PHP + MySQL</td></tr>
+      <tr><td>JWT</td><td>Optionnel</td><td>Fortement recommandé</td></tr>
+    </table>
+
+    <div class="callout callout-tip">
+      <div class="callout-icon">💡</div>
+      <p>Pour tester votre service Web manuellement avant de l'intégrer dans Swift, utilisez <strong>Postman</strong> ou <strong>curl</strong> pour envoyer un JSON en POST et voir la réponse.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Terminal · Test avec curl</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre>curl -X POST https://mondomaine.com/monservice/synchro-clients.php \
+  -H "Content-Type: application/json" \
+  -d '[{"uuid":"aaa-111","prenom":"Marie","nomfamille":"Tremblay"}]'</pre>
+    </div>
+  </div>
+
+  <div class="section-title">Environnement de développement · Devilbox &amp; phpMyAdmin</div>
+
+  <!-- DEVILBOX INSTALL -->
+  <div class="step" id="devilbox-install">
+    <div class="step-number">Devilbox <span class="step-badge badge-mysql">Installation</span></div>
+    <h2>Installer Devilbox</h2>
+    <p>Devilbox est un environnement Docker préconfiguré qui fournit Apache/Nginx, PHP et MySQL en quelques commandes. C'est l'outil recommandé pour développer votre service Web localement.</p>
+
+    <div class="callout callout-info">
+      <div class="callout-icon">ℹ️</div>
+      <p><strong>Prérequis :</strong> Docker Desktop doit être installé et en cours d'exécution. Téléchargez-le sur <code>docker.com/products/docker-desktop</code>.</p>
+    </div>
+
+    <h3>// 1. Cloner Devilbox</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Terminal</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre>git clone https://github.com/cytopia/devilbox.git
+cd devilbox</pre>
+    </div>
+
+    <h3>// 2. Copier le fichier de configuration</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Terminal</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre>cp env-example .env</pre>
+    </div>
+
+    <h3>// 3. Configurer le .env (paramètres importants)</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Fichier .env</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt"># Version de PHP (choisir selon votre service Web)</span>
+PHP_SERVER=8.3
+
+<span class="cmt"># Version de MySQL</span>
+MYSQL_SERVER=8.0
+
+<span class="cmt"># Mot de passe root MySQL (laisser vide = pas de mot de passe en dev)</span>
+MYSQL_ROOT_PASSWORD=
+
+<span class="cmt"># Dossier local où seront vos projets Web</span>
+<span class="cmt"># Tous les sous-dossiers ici deviennent des virtual hosts</span>
+HTTPD_DATADIR=./data/www
+
+<span class="cmt"># Suffixe de l'URL locale (ex: monprojet.dvl.to)</span>
+TLD_SUFFIX=dvl.to</pre>
+    </div>
+
+    <h3>// 4. Démarrer Devilbox</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Terminal</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt"># Démarrer Apache, PHP et MySQL uniquement</span>
+docker compose up httpd php mysql
+
+<span class="cmt"># Ou en arrière-plan (mode détaché)</span>
+docker compose up -d httpd php mysql</pre>
+    </div>
+
+    <div class="callout callout-tip">
+      <div class="callout-icon">💡</div>
+      <p>Pour arrêter Devilbox : <code>docker compose stop</code>. Pour tout supprimer : <code>docker compose down</code>.</p>
+    </div>
+  </div>
+
+  <!-- DEVILBOX CONFIG -->
+  <div class="step" id="devilbox-config">
+    <div class="step-number">Devilbox <span class="step-badge badge-mysql">Configuration projet</span></div>
+    <h2>Configurer votre projet Web</h2>
+    <p>Chaque sous-dossier dans <code>data/www/</code> devient automatiquement un virtual host accessible via <code>nomduprojet.dvl.to</code>.</p>
+
+    <h3>// Structure de dossiers dans Devilbox</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Structure</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre>devilbox/
+└── data/
+    └── www/
+        └── monservice/              <span class="cmt"># → accessible via monservice.dvl.to</span>
+            ├── htdocs/              <span class="cmt"># ← racine Web (obligatoire)</span>
+            │   └── synchro-clients.php
+            ├── safe-config/         <span class="cmt"># ← hors racine Web ✓</span>
+            │   └── monservice-config.inc
+            └── log/
+                └── apifactures.log</pre>
+    </div>
+
+    <div class="callout callout-warn">
+      <div class="callout-icon">⚠️</div>
+      <p>Le sous-dossier <code>htdocs/</code> est <strong>obligatoire</strong>. C'est lui qui est servi par Apache. Votre fichier PHP doit être dedans. Le dossier <code>safe-config/</code> est à côté (pas dedans), donc inaccessible via URL.</p>
+    </div>
+
+    <h3>// Ajuster le chemin dans votre PHP</h3>
+    <p>Dans Devilbox, le fichier PHP est dans <code>htdocs/</code>, donc il faut remonter de 2 niveaux pour atteindre <code>safe-config/</code> :</p>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt">// __FILE__ = .../monservice/htdocs/synchro-clients.php
+// dirname(..., 2) remonte de 2 niveaux → .../monservice/</span>
+<span class="var">$dossierRacine</span> = <span class="fn">dirname</span>(<span class="kw">__FILE__</span>, <span class="num">2</span>);
+<span class="var">$config</span> = <span class="kw">require</span> <span class="str">"$dossierRacine/safe-config/monservice-config.inc"</span>;</pre>
+    </div>
+
+    <h3>// URL de votre service en développement</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">URLs Devilbox</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt"># Interface Devilbox (dashboard)</span>
+http://localhost
+
+<span class="cmt"># Votre service Web</span>
+http://monservice.dvl.to/synchro-clients.php
+
+<span class="cmt"># phpMyAdmin</span>
+http://localhost/phpmyadmin/
+
+<span class="cmt"># Dans votre app Swift, utiliser cette URL :</span>
+http://monservice.dvl.to/synchro-clients.php</pre>
+    </div>
+
+    <div class="callout callout-info">
+      <div class="callout-icon">ℹ️</div>
+      <p>Les URLs en <code>.dvl.to</code> fonctionnent uniquement depuis votre Mac. Pour tester depuis un iPhone physique sur le même réseau Wi-Fi, utilisez l'IP locale de votre Mac : <code>http://192.168.x.x/monservice/htdocs/synchro-clients.php</code>.</p>
+    </div>
+  </div>
+
+  <!-- PHPMYADMIN -->
+  <div class="step" id="phpmyadmin">
+    <div class="step-number">phpMyAdmin <span class="step-badge badge-mysql">Base de données</span></div>
+    <h2>Créer la BD avec phpMyAdmin</h2>
+    <p>Devilbox inclut phpMyAdmin, accessible via le dashboard. C'est l'interface graphique pour gérer vos bases de données MySQL sans ligne de commande.</p>
+
+    <h3>// Accéder à phpMyAdmin</h3>
+    <div class="flow">
+      <div class="flow-item"><div class="flow-num">1</div><div class="flow-text">Ouvrir <code>http://localhost</code> dans votre navigateur</div></div>
+      <div class="flow-item"><div class="flow-num">2</div><div class="flow-text">Cliquer sur <strong>PHPMyAdmin</strong> dans le menu du dashboard Devilbox</div></div>
+      <div class="flow-item"><div class="flow-num">3</div><div class="flow-text">Se connecter avec <strong>Utilisateur :</strong> <code>root</code> — <strong>Mot de passe :</strong> laisser vide (si configuré ainsi dans <code>.env</code>)</div></div>
+    </div>
+
+    <h3>// Créer la base de données</h3>
+    <div class="flow">
+      <div class="flow-item"><div class="flow-num">1</div><div class="flow-text">Dans le panneau gauche, cliquer sur <strong>Nouvelle base de données</strong></div></div>
+      <div class="flow-item"><div class="flow-num">2</div><div class="flow-text">Nommer la BD <code>mabd</code>, choisir l'interclassement <strong>utf8mb4_unicode_ci</strong></div></div>
+      <div class="flow-item"><div class="flow-num">3</div><div class="flow-text">Cliquer sur <strong>Créer</strong></div></div>
+    </div>
+
+    <h3>// Créer la table via l'onglet SQL</h3>
+    <p>Sélectionner la BD <code>mabd</code> dans le panneau gauche, puis cliquer sur l'onglet <strong>SQL</strong> et coller cette requête :</p>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-mysql">SQL</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="kw">CREATE TABLE</span> <span class="cls">clients</span> (
+  <span class="var">id</span>          <span class="kw">INT</span> <span class="kw">AUTO_INCREMENT PRIMARY KEY</span>,
+  <span class="var">uuid</span>        <span class="kw">CHAR</span>(<span class="num">36</span>) <span class="kw">NOT NULL UNIQUE</span>,
+  <span class="var">prenom</span>      <span class="kw">VARCHAR</span>(<span class="num">100</span>) <span class="kw">NOT NULL</span>,
+  <span class="var">nomfamille</span>  <span class="kw">VARCHAR</span>(<span class="num">100</span>) <span class="kw">NOT NULL</span>
+) <span class="kw">ENGINE</span>=InnoDB <span class="kw">DEFAULT CHARSET</span>=utf8mb4 <span class="kw">COLLATE</span>=utf8mb4_unicode_ci;</pre>
+    </div>
+
+    <h3>// Créer un usager dédié (recommandé)</h3>
+    <p>Plutôt que d'utiliser <code>root</code> dans votre service PHP, créez un usager avec des droits limités. Dans l'onglet <strong>SQL</strong> :</p>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-mysql">SQL</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="kw">CREATE USER</span> <span class="str">'usagerbd'</span>@<span class="str">'%'</span>
+  <span class="kw">IDENTIFIED BY</span> <span class="str">'motdepasse'</span>;
+
+<span class="kw">GRANT SELECT, INSERT, UPDATE, DELETE</span>
+  <span class="kw">ON</span> mabd.* <span class="kw">TO</span> <span class="str">'usagerbd'</span>@<span class="str">'%'</span>;
+
+<span class="kw">FLUSH PRIVILEGES</span>;</pre>
+    </div>
+
+    <div class="callout callout-warn">
+      <div class="callout-icon">⚠️</div>
+      <p>Dans Devilbox, l'hôte est <code>%</code> (et non <code>localhost</code>) car PHP et MySQL tournent dans des conteneurs Docker séparés. Utiliser <code>localhost</code> empêcherait la connexion.</p>
+    </div>
+
+    <h3>// Générer un UUID de test dans phpMyAdmin</h3>
+    <p>Pour remplir manuellement la table avec des données de test, utilisez la fonction MySQL <code>UUID()</code> dans l'onglet SQL :</p>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-mysql">SQL</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt">-- Voir à quoi ressemble un UUID généré par MySQL</span>
+<span class="kw">SELECT</span> <span class="fn">UUID</span>();
+
+<span class="cmt">-- Insérer une ligne de test</span>
+<span class="kw">INSERT INTO</span> clients (uuid, prenom, nomfamille)
+<span class="kw">VALUES</span> (<span class="fn">UUID</span>(), <span class="str">'Marie'</span>, <span class="str">'Tremblay'</span>);</pre>
+    </div>
+  </div>
+
+  <!-- DEVILBOX TEST -->
+  <div class="step" id="devilbox-test">
+    <div class="step-number">Devilbox <span class="step-badge badge-php">Test du service</span></div>
+    <h2>Tester le service Web dans Devilbox</h2>
+    <p>Avant de brancher votre app Swift, vérifiez que le service PHP fonctionne correctement en l'appelant manuellement.</p>
+
+    <h3>// Option A — Depuis le Terminal (curl)</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Terminal</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt"># Envoyer un JSON de test au service</span>
+curl -X POST http://monservice.dvl.to/synchro-clients.php   -H "Content-Type: application/json"   -d '[
+    {"uuid":"aaaaaaaa-0000-0000-0000-000000000001","prenom":"Marie","nomfamille":"Tremblay"},
+    {"uuid":"aaaaaaaa-0000-0000-0000-000000000002","prenom":"Jean","nomfamille":"Gagnon"}
+  ]'
+
+<span class="cmt"># Réponse attendue :</span>
+<span class="cmt"># {</span>
+<span class="cmt">#   "erreurs": [],</span>
+<span class="cmt">#   "ajouts": ["aaaaaaaa-...-001", "aaaaaaaa-...-002"],</span>
+<span class="cmt">#   "modifications": [],</span>
+<span class="cmt">#   "suppressions": [],</span>
+<span class="cmt">#   "jwt": ""</span>
+<span class="cmt"># }</span></pre>
+    </div>
+
+    <h3>// Option B — Depuis Postman</h3>
+    <div class="flow">
+      <div class="flow-item"><div class="flow-num">1</div><div class="flow-text">Créer une nouvelle requête de type <strong>POST</strong></div></div>
+      <div class="flow-item"><div class="flow-num">2</div><div class="flow-text">URL : <code>http://monservice.dvl.to/synchro-clients.php</code></div></div>
+      <div class="flow-item"><div class="flow-num">3</div><div class="flow-text">Onglet <strong>Headers</strong> → ajouter <code>Content-Type: application/json</code></div></div>
+      <div class="flow-item"><div class="flow-num">4</div><div class="flow-text">Onglet <strong>Body</strong> → sélectionner <strong>raw</strong> + <strong>JSON</strong> → coller votre tableau JSON</div></div>
+      <div class="flow-item"><div class="flow-num">5</div><div class="flow-text">Cliquer <strong>Send</strong> et vérifier la réponse dans le panneau du bas</div></div>
+    </div>
+
+    <h3>// Consulter les logs PHP dans Devilbox</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Terminal</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt"># Voir les erreurs PHP en temps réel</span>
+docker compose logs -f php
+
+<span class="cmt"># Voir les logs Apache</span>
+docker compose logs -f httpd
+
+<span class="cmt"># Entrer dans le conteneur PHP pour déboguer</span>
+docker compose exec php bash</pre>
+    </div>
+
+    <div class="callout callout-tip">
+      <div class="callout-icon">💡</div>
+      <p>Si <code>monservice.dvl.to</code> ne répond pas, vérifiez que : (1) Docker est démarré, (2) les conteneurs <code>httpd</code>, <code>php</code> et <code>mysql</code> sont actifs (<code>docker compose ps</code>), et (3) le dossier <code>htdocs/</code> existe bien dans votre projet.</p>
+    </div>
+
+    <h3>// Récapitulatif de la config dans le fichier PHP</h3>
+    <p>Avec Devilbox, voici les valeurs à mettre dans votre fichier <code>monservice-config.inc</code> :</p>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-php">PHP · safe-config/monservice-config.inc</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="tag">&lt;?php</span>
+<span class="kw">return</span> [
+  <span class="str">'serveurBD'</span>    => <span class="str">'mysql'</span>,      <span class="cmt">// ← nom du conteneur Docker (pas 127.0.0.1 !)</span>
+  <span class="str">'nomBD'</span>        => <span class="str">'mabd'</span>,
+  <span class="str">'usagerBD'</span>     => <span class="str">'usagerbd'</span>,
+  <span class="str">'motDePasseBD'</span> => <span class="str">'motdepasse'</span>,
+  <span class="str">'secret_jwt'</span>   => <span class="str">'votre_cle_secrete'</span>
+];</pre>
+    </div>
+
+    <div class="callout callout-danger">
+      <div class="callout-icon">🔒</div>
+      <p>Dans Devilbox, l'adresse du serveur MySQL est <code>mysql</code> (le nom du service Docker), <strong>pas</strong> <code>127.0.0.1</code> ni <code>localhost</code>. C'est la cause d'erreur #1 chez les débutants avec Docker.</p>
+    </div>
+  </div>
+
+  <!-- ERREURS -->
+  <div class="step" id="erreurs">
+    <div class="step-number">Référence <span class="step-badge">Dépannage</span></div>
+    <h2>Erreurs fréquentes</h2>
+
+    <h3>// Erreurs PHP</h3>
+    <table>
+      <tr><th>Erreur</th><th>Cause</th><th>Solution</th></tr>
+      <tr>
+        <td><code>Permission denied</code> (log)</td>
+        <td>Apache n'a pas accès au fichier log</td>
+        <td><code>sudo chown daemon cheminlog</code></td>
+      </tr>
+      <tr>
+        <td><code>No such file or directory</code></td>
+        <td>Le dossier <code>log/</code> n'existe pas</td>
+        <td>Créer le dossier manuellement</td>
+      </tr>
+      <tr>
+        <td>Connexion BD échoue</td>
+        <td>Mauvais credentials ou serveur</td>
+        <td>Vérifier le fichier de config</td>
+      </tr>
+    </table>
+
+    <h3>// Erreurs Swift</h3>
+    <table>
+      <tr><th>Erreur</th><th>Cause</th><th>Solution</th></tr>
+      <tr>
+        <td><code>does not conform to 'Encodable'</code></td>
+        <td><code>@Model</code> incompatible</td>
+        <td>Ajouter <code>CodingKeys</code> + <code>encode(to:)</code></td>
+      </tr>
+      <tr>
+        <td><code>SSL error</code> ou <code>cleartext HTTP</code></td>
+        <td>URL non sécurisé bloqué</td>
+        <td>Ajouter l'exception dans <code>Info.plist</code></td>
+      </tr>
+      <tr>
+        <td><code>badServerResponse</code></td>
+        <td>Code HTTP ≠ 200</td>
+        <td>Vérifier les logs PHP du serveur</td>
+      </tr>
+      <tr>
+        <td>Décodage JSON échoue</td>
+        <td>Structure Swift ≠ JSON retourné</td>
+        <td>Afficher la chaîne brute avec <code>String(data:...)</code></td>
+      </tr>
+    </table>
+  </div>
+
+</main>
+
+
+
+<script>
+function copyCode(btn) {
+  const pre = btn.closest('.code-block').querySelector('pre');
+  navigator.clipboard.writeText(pre.innerText).then(() => {
+    btn.textContent = 'COPIÉ ✓';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'COPIER'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function toggleTheme() {
+  const html = document.documentElement;
+  const isLight = html.classList.toggle('light');
+  document.getElementById('themeIcon').textContent  = isLight ? '🌙' : '☀️';
+  document.getElementById('themeLabel').textContent = isLight ? 'MODE SOMBRE' : 'MODE CLAIR';
+  localStorage.setItem('theme', isLight ? 'light' : 'dark');
+}
+
+// Restore saved preference
+(function() {
+  if (localStorage.getItem('theme') === 'light') {
+    document.documentElement.classList.add('light');
+    document.getElementById('themeIcon').textContent  = '🌙';
+    document.getElementById('themeLabel').textContent = 'MODE SOMBRE';
+  }
+})();
+</script>
+</body>
+</html>
