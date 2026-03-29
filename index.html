@@ -1150,6 +1150,42 @@ HTTPD_DATADIR=./data/www
 TLD_SUFFIX=dvl.to</pre>
     </div>
 
+    <h3>// 3b. Fichier hosts — à configurer ou non ?</h3>
+    <p>La nécessité de modifier le fichier <code>/etc/hosts</code> dépend du <code>TLD_SUFFIX</code> choisi dans votre <code>.env</code> :</p>
+
+    <div class="callout callout-tip">
+      <div class="callout-icon">✅</div>
+      <p><strong>Avec <code>TLD_SUFFIX=dvl.to</code> (recommandé, Devilbox v3+) :</strong> vous n'avez <strong>rien à faire</strong>. Le domaine <code>dvl.to</code> et tous ses sous-domaines pointent déjà vers <code>127.0.0.1</code> via le DNS officiel. Vos URLs comme <code>monservice.dvl.to</code> fonctionnent immédiatement, sans toucher au fichier hosts.</p>
+    </div>
+
+    <div class="callout callout-warn">
+      <div class="callout-icon">⚠️</div>
+      <p><strong>Avec un TLD personnalisé (<code>.loc</code>, <code>.test</code>, etc.) :</strong> vous devez ajouter manuellement une ligne dans <code>/etc/hosts</code> pour chaque projet. Exemple : <code>127.0.0.1   monservice.loc</code>.</p>
+    </div>
+
+    <div class="callout callout-danger">
+      <div class="callout-icon">🚫</div>
+      <p><strong>Ne pas utiliser <code>TLD_SUFFIX=local</code> sur macOS :</strong> Apple réserve ce TLD pour son propre Multicast DNS — il ne fonctionnera pas avec Devilbox.</p>
+    </div>
+
+    <h3>// Si vous devez modifier /etc/hosts (TLD autre que dvl.to)</h3>
+    <div class="code-block">
+      <div class="code-header">
+        <span class="code-lang lang-bash">Terminal · macOS</span>
+        <button class="copy-btn" onclick="copyCode(this)">COPIER</button>
+      </div>
+      <pre><span class="cmt"># Ouvrir le fichier hosts avec les droits admin</span>
+sudo nano /etc/hosts
+
+<span class="cmt"># Ajouter une ligne par projet (remplacer .loc par votre TLD_SUFFIX)</span>
+127.0.0.1   monservice.loc
+
+<span class="cmt"># Sauvegarder : Ctrl+O → Enter → Ctrl+X</span>
+
+<span class="cmt"># Vider le cache DNS après modification</span>
+sudo dscacheutil -flushcache && sudo killall -HUP mDNSResponder</pre>
+    </div>
+
     <h3>// 4. Démarrer Devilbox</h3>
     <div class="code-block">
       <div class="code-header">
